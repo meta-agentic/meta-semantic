@@ -149,6 +149,8 @@ class ConsistencyTest {
 | `SUBTYPE_NOT_ENTAILED`, `OPEN_ENUM`, `BINDING_NAME` | The model disagrees with your Java types: a subtype it does not entail, an enum with too few individuals, or a nested type the runtime cannot find by name. |
 | `NOT_OWL` | A model the OWL API cannot read without repairing it. |
 
+If the models are outside OWL 2 DL, the check reports why and does not reason on them, since a reasoner's answers are not guaranteed there (`reasoned()` is `false`). One exception: `xsd:date` and `xsd:time`, which the processor writes for `LocalDate` and `LocalTime`, are not in the OWL 2 datatype map. They are reasoned on as opaque datatypes and listed in `notes()`, not failed.
+
 `CheckReport` also lists what the reasoner inferred (`subsumptions()`, `equivalences()`) and gives everything as plain text (`text()`). To check models you load yourself, use `TBox.of(name, turtle)` or `TBox.fromDirectory(name, path)`.
 
 **Licences.** HermiT is under LGPL-3.0, and the OWL API under LGPL-3.0 or Apache-2.0. Only `meta-semantic-check` depends on them; no other artifact does, and a test in the build fails if one does. Keep the check in test scope, so that neither ships with your application.

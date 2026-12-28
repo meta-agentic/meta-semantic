@@ -59,17 +59,19 @@ final class MergedModels {
     }
 
     static MergedModels load(List<TBox> models) {
-        OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
-        manager.setOntologyLoaderConfiguration(new OWLOntologyLoaderConfiguration().setStrict(false));
-        MergedModels out = new MergedModels(manager);
+        MergedModels out = new MergedModels(OWLManager.createOWLOntologyManager());
+        List<OWLAxiom> all = new ArrayList<>();
         int n = 0;
         for (TBox model : models) {
             if (out.byModel.containsKey(model.name())) {
                 throw new IllegalArgumentException("two models are named " + model.name());
             }
             OWLOntology ontology;
+            // A manager per model: two models may name the same ontology IRI.
+            OWLOntologyManager loader = OWLManager.createOWLOntologyManager();
+            loader.setOntologyLoaderConfiguration(new OWLOntologyLoaderConfiguration().setStrict(false));
             try {
-                ontology = manager.loadOntologyFromOntologyDocument(new StringDocumentSource(model.turtle(),
+                ontology = loader.loadOntologyFromOntologyDocument(new StringDocumentSource(model.turtle(),
                         IRI.create(DOCUMENT_BASE + "model-" + (n++)), new TurtleDocumentFormat(), null));
             } catch (OWLOntologyCreationException | RuntimeException e) {
                 out.unreadable.add(new Violation(Violation.Kind.NOT_OWL, null, Set.of(model.name()),
@@ -83,8 +85,11 @@ final class MergedModels {
                 continue;
             }
             out.byModel.put(model.name(), ontology);
-            ontology.axioms().forEach(ax -> out.axiomSources
-                    .computeIfAbsent(ax, k -> new TreeSet<>()).add(model.name()));
+            ontology.axioms().forEach(ax -> {
+                all.add(ax);
+                out.axiomSources.computeIfAbsent(ax.getAxiomWithoutAnnotations(), k -> new TreeSet<>())
+                        .add(model.name());
+            });
             ontology.axioms(AxiomType.DECLARATION).forEach(d -> out.declarationSources
                     .computeIfAbsent(d.getEntity(), k -> new TreeSet<>()).add(model.name()));
             if (ontology.getFormat() instanceof PrefixDocumentFormat format) {
@@ -96,11 +101,11 @@ final class MergedModels {
             }
         }
         try {
-            out.merged = manager.createOntology(IRI.create(DOCUMENT_BASE + "merged"));
+            out.merged = out.manager.createOntology(IRI.create(DOCUMENT_BASE + "merged"));
         } catch (OWLOntologyCreationException e) {
             throw new IllegalStateException(e);
         }
-        manager.addAxioms(out.merged, out.axiomSources.keySet().stream());
+        out.manager.addAxioms(out.merged, all.stream());
         return out;
     }
 
