@@ -222,6 +222,21 @@ class ConsistencyCheckTest {
     }
 
     @Test
+    @DisplayName("an owl:imports between models is not fetched; the models are merged as given")
+    void importsAreNotFollowed() {
+        CheckReport report = ConsistencyCheck.check(
+                model("base", "<https://example.org/library/base> a owl:Ontology . lib:Item a owl:Class ."),
+                model("books", """
+                        <https://example.org/library/books> a owl:Ontology ;
+                            owl:imports <https://example.org/library/base> .
+                        lib:Book a owl:Class ; rdfs:subClassOf lib:Item .
+                        """));
+
+        report.assertPassed();
+        assertThat(report.subsumptions()).containsExactly("lib:Book ⊑ lib:Item");
+    }
+
+    @Test
     @DisplayName("two models may name the same ontology IRI")
     void sameOntologyIri() {
         String body = "<https://example.org/library> a owl:Ontology . ";

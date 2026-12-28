@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -15,6 +16,7 @@ import org.semanticweb.owlapi.formats.TurtleDocumentFormat;
 import org.semanticweb.owlapi.io.StringDocumentSource;
 import org.semanticweb.owlapi.model.AxiomType;
 import org.semanticweb.owlapi.model.IRI;
+import org.semanticweb.owlapi.model.MissingImportHandlingStrategy;
 import org.semanticweb.owlapi.model.OWLAxiom;
 import org.semanticweb.owlapi.model.OWLEntity;
 import org.semanticweb.owlapi.model.OWLOntology;
@@ -30,12 +32,18 @@ import org.semanticweb.owlapi.model.parameters.Imports;
  *
  * <p>A model the OWL API cannot read as OWL is a finding, not something to repair: a triple
  * the parser could not map to an axiom, an entity it had to invent, or a triple it could only
- * keep as an annotation each make the model {@link #unreadable()}. (The parser's strict mode
+ * keep as an annotation each make the model {@link #unreadable()}. An {@code owl:imports} is not
+ * followed: the check merges the models it is given, and only those. (The parser's strict mode
  * is not used: it also refuses well-formed {@code owl:unionOf} class expressions.)
  */
 final class MergedModels {
 
     private static final String DOCUMENT_BASE = "urn:meta-semantic:check:";
+
+    /** An empty document, loaded in place of every {@code owl:imports}. */
+    private static final IRI NO_IMPORT = IRI.create(Objects.requireNonNull(
+            MergedModels.class.getResource("/META-INF/meta-semantic-check/no-import.ttl"),
+            "no-import.ttl is packaged with the check").toExternalForm());
 
     /** Annotation properties a model may use without declaring them. */
     private static final Set<String> BUILT_IN_ANNOTATIONS = Set.of(
@@ -69,7 +77,11 @@ final class MergedModels {
             OWLOntology ontology;
             // A manager per model: two models may name the same ontology IRI.
             OWLOntologyManager loader = OWLManager.createOWLOntologyManager();
-            loader.setOntologyLoaderConfiguration(new OWLOntologyLoaderConfiguration().setStrict(false));
+            // Every supplied model is merged anyway: an owl:imports is never fetched, but read as an
+            // empty document.
+            loader.getIRIMappers().set(iri -> NO_IMPORT);
+            loader.setOntologyLoaderConfiguration(new OWLOntologyLoaderConfiguration().setStrict(false)
+                    .setMissingImportHandlingStrategy(MissingImportHandlingStrategy.SILENT));
             try {
                 ontology = loader.loadOntologyFromOntologyDocument(new StringDocumentSource(model.turtle(),
                         IRI.create(DOCUMENT_BASE + "model-" + (n++)), new TurtleDocumentFormat(), null));

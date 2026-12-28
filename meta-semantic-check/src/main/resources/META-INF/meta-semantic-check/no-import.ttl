@@ -1,0 +1,2 @@
+# SPDX-License-Identifier: Apache-2.0
+# What the check loads in place of an owl:imports: nothing. Every supplied model is merged anyway.
