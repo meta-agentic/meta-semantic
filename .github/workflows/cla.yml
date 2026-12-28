@@ -27,6 +27,7 @@ on:
     types: [created]
 
 permissions:
+  actions: write     # re-run the check on the PR once its author has signed
   contents: write    # write signatures to cla-signatures branch
   pull-requests: write  # post comments on PRs
   statuses: write    # set the cla-signed status check
