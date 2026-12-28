@@ -49,6 +49,8 @@
   <modules>
     <module>meta-semantic-annotations</module>
     <module>meta-semantic-processor</module>
+    <module>meta-semantic-units</module>
+    <module>meta-semantic-core</module>
   </modules>
 
   <properties>
@@ -57,6 +59,9 @@
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
     <junit.version>5.13.4</junit.version>
+    <assertj.version>3.27.3</assertj.version>
+    <jena.version>5.6.0</jena.version>
+    <jackson.version>2.19.2</jackson.version>
 
     <maven-compiler-plugin.version>3.14.0</maven-compiler-plugin.version>
     <maven-surefire-plugin.version>3.5.3</maven-surefire-plugin.version>
@@ -73,6 +78,36 @@
         <groupId>ai.meta-agentic</groupId>
         <artifactId>meta-semantic-annotations</artifactId>
         <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ai.meta-agentic</groupId>
+        <artifactId>meta-semantic-processor</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ai.meta-agentic</groupId>
+        <artifactId>meta-semantic-units</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.jena</groupId>
+        <artifactId>jena-core</artifactId>
+        <version>${jena.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.jena</groupId>
+        <artifactId>jena-arq</artifactId>
+        <version>${jena.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.fasterxml.jackson.core</groupId>
+        <artifactId>jackson-databind</artifactId>
+        <version>${jackson.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.assertj</groupId>
+        <artifactId>assertj-core</artifactId>
+        <version>${assertj.version}</version>
       </dependency>
       <dependency>
         <groupId>org.junit</groupId>
