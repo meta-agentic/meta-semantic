@@ -45,6 +45,7 @@ class ReasonerStaysInTheCheckTest {
             samples.map(s -> s.resolve("pom.xml")).filter(Files::exists).forEach(samplePoms::add);
         }
         assertThat(poms).as("modules found in the parent pom").hasSizeGreaterThanOrEqualTo(4);
+        assertThat(samplePoms).as("sample projects found").isNotEmpty();
 
         assertThat(REASONER.matcher(parent).find()).as("the parent pom names the reasoner").isFalse();
         for (Path pom : poms) {

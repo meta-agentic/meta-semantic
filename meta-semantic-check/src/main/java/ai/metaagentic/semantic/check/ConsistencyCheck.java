@@ -25,7 +25,9 @@ import org.semanticweb.HermiT.ReasonerFactory;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLAxiom;
 import org.semanticweb.owlapi.model.OWLDataFactory;
+import org.semanticweb.owlapi.model.OWLClassExpression;
 import org.semanticweb.owlapi.model.OWLDataProperty;
+import org.semanticweb.owlapi.model.OWLDatatype;
 import org.semanticweb.owlapi.model.OWLEntity;
 import org.semanticweb.owlapi.model.OWLNamedIndividual;
 import org.semanticweb.owlapi.model.OWLObjectProperty;
@@ -34,6 +36,7 @@ import org.semanticweb.owlapi.model.OWLOntologyCreationException;
 import org.semanticweb.owlapi.model.parameters.Imports;
 import org.semanticweb.owlapi.profiles.OWL2DLProfile;
 import org.semanticweb.owlapi.profiles.OWLProfileViolation;
+import org.semanticweb.owlapi.profiles.violations.UseOfUndeclaredDatatype;
 import org.semanticweb.owlapi.reasoner.InferenceType;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
@@ -61,6 +64,7 @@ public final class ConsistencyCheck {
 
     private static final String PROBE = "urn:meta-semantic:check:probe#";
     private static final String DATA_LOCATOR = "hasDataLocator";
+    private static final String XSD = "http://www.w3.org/2001/XMLSchema#";
 
     private final Set<String> sharedProperties;
 
@@ -98,7 +102,8 @@ public final class ConsistencyCheck {
         MergedModels merged = MergedModels.load(models);
         List<String> names = models.stream().map(TBox::name).toList();
         if (!merged.unreadable().isEmpty()) {
-            return new CheckReport(names, 0, false, List.of(), List.of(), List.of(), merged.unreadable());
+            return new CheckReport(names, 0, false, false, List.of(), List.of(), List.of(),
+                    List.of("not reasoned on: a model is not readable as OWL"), merged.unreadable());
         }
         return new Run(merged, models, sharedProperties).report(names);
     }
@@ -112,6 +117,7 @@ public final class ConsistencyCheck {
         private final OWLDataFactory df;
         private final List<Violation> violations = new ArrayList<>();
         private final List<String> javaSkipped = new ArrayList<>();
+        private final List<String> notes = new ArrayList<>();
 
         Run(MergedModels models, List<TBox> inputs, Set<String> sharedProperties) {
             this.models = models;
@@ -124,20 +130,27 @@ public final class ConsistencyCheck {
             OWLOntology merged = models.merged();
             List<String> subsumptions = new ArrayList<>();
             List<List<String>> equivalences = new ArrayList<>();
-            boolean consistent = classify(merged, subsumptions, equivalences);
-            profile(merged);
+            boolean inProfile = profile(merged);
             punning(merged);
             noRange(merged);
             shared(merged);
             Map<String, Mapped> mapped = mappedTypes();
+            if (!inProfile) {
+                // A reasoner's answers outside OWL 2 DL are not guaranteed, and HermiT refuses some
+                // such axioms outright (a non-simple property in a cardinality restriction).
+                notes.add("not reasoned on: the models are outside OWL 2 DL");
+                return new CheckReport(names, models.axiomCount(), false, false, subsumptions, equivalences,
+                        javaSkipped, notes, violations);
+            }
+            boolean consistent = classify(merged, subsumptions, equivalences);
             if (consistent) {
                 // In an inconsistent ontology every entailment holds: these probes would say nothing.
                 domains(merged);
                 hierarchy(merged, mapped);
                 enums(merged, mapped);
             }
-            return new CheckReport(names, models.axiomCount(), consistent, subsumptions, equivalences,
-                    javaSkipped, violations);
+            return new CheckReport(names, models.axiomCount(), true, consistent, subsumptions, equivalences,
+                    javaSkipped, notes, violations);
         }
 
         private void add(Violation.Kind kind, String entity, Set<String> from, String message) {
@@ -155,13 +168,21 @@ public final class ConsistencyCheck {
         private OWLReasoner hermit(OWLOntology ontology) {
             Configuration config = new Configuration();
             config.throwInconsistentOntologyException = false;
+            // xsd:date and xsd:time (what the processor writes for LocalDate and LocalTime) are not
+            // in the OWL 2 datatype map: reason on them as opaque datatypes instead of refusing.
+            config.ignoreUnsupportedDatatypes = true;
             OWLReasoner reasoner = new ReasonerFactory().createReasoner(ontology, config);
-            // Types and instances come from the class hierarchy; with nominals (closed enums) it
-            // must be computed first, or the instance manager has none.
-            if (reasoner.isConsistent()) {
-                reasoner.precomputeInferences(InferenceType.CLASS_HIERARCHY, InferenceType.CLASS_ASSERTIONS);
+            try {
+                // Types and instances come from the class hierarchy; with nominals (closed enums) it
+                // must be computed first, or the instance manager has none.
+                if (reasoner.isConsistent()) {
+                    reasoner.precomputeInferences(InferenceType.CLASS_HIERARCHY, InferenceType.CLASS_ASSERTIONS);
+                }
+                return reasoner;
+            } catch (RuntimeException e) {
+                reasoner.dispose();
+                throw e;
             }
-            return reasoner;
         }
 
         private boolean classify(OWLOntology merged, List<String> subsumptions, List<List<String>> equivalences) {
@@ -205,12 +226,32 @@ public final class ConsistencyCheck {
                     "property " + n(p.getIRI()) + " can never have a value");
         }
 
-        private void profile(OWLOntology merged) {
+        /**
+         * The OWL 2 DL profile; {@code true} when the models are in it. An XSD datatype outside the
+         * OWL 2 datatype map (e.g. {@code xsd:date}) is only undeclared: it is noted, reasoned on as
+         * opaque, and does not fail the check.
+         */
+        private boolean profile(OWLOntology merged) {
+            boolean in = true;
+            Set<String> opaque = new TreeSet<>();
             for (OWLProfileViolation v : new OWL2DLProfile().checkOntology(merged).getViolations()) {
+                if (v instanceof UseOfUndeclaredDatatype u) {
+                    OWLDatatype d = u.getExpression();
+                    if (d.getIRI().toString().startsWith(XSD)) {
+                        opaque.add("xsd:" + d.getIRI().toString().substring(XSD.length()));
+                        continue;
+                    }
+                }
+                in = false;
                 OWLAxiom ax = v.getAxiom();
                 add(Violation.Kind.OUTSIDE_OWL2_DL, null, ax == null ? Set.of() : models.sourcesOf(ax),
                         "outside OWL 2 DL: " + v.toString().replace('\n', ' '));
             }
+            if (!opaque.isEmpty()) {
+                notes.add("reasoned on as opaque datatypes, outside the OWL 2 datatype map: "
+                        + String.join(", ", opaque));
+            }
+            return in;
         }
 
         private void punning(OWLOntology merged) {
@@ -256,21 +297,23 @@ public final class ConsistencyCheck {
             });
         }
 
-        /** Several domains on one property: a subject must be typed by their union, not by each. */
+        /**
+         * Several domain axioms on one property: OWL reads them as the intersection of their
+         * expressions, never as their union. Each distinct expression is probed, so a union domain
+         * beside a named one is caught too.
+         */
         private void domains(OWLOntology merged) {
             merged.objectPropertiesInSignature(Imports.EXCLUDED).sorted().forEach(p -> {
-                List<IRI> domains = merged.objectPropertyDomainAxioms(p)
-                        .flatMap(a -> a.getDomain().classesInSignature()).map(OWLEntity::getIRI)
-                        .distinct().sorted().toList();
+                List<OWLClassExpression> domains = merged.objectPropertyDomainAxioms(p)
+                        .map(a -> a.getDomain()).distinct().sorted().toList();
                 if (domains.size() > 1) {
                     domainProbe(merged, p, domains, df.getOWLClassAssertionAxiom(
                             df.getOWLObjectSomeValuesFrom(p, df.getOWLThing()), probe()));
                 }
             });
             merged.dataPropertiesInSignature(Imports.EXCLUDED).sorted().forEach(p -> {
-                List<IRI> domains = merged.dataPropertyDomainAxioms(p)
-                        .flatMap(a -> a.getDomain().classesInSignature()).map(OWLEntity::getIRI)
-                        .distinct().sorted().toList();
+                List<OWLClassExpression> domains = merged.dataPropertyDomainAxioms(p)
+                        .map(a -> a.getDomain()).distinct().sorted().toList();
                 if (domains.size() > 1) {
                     domainProbe(merged, p, domains, df.getOWLClassAssertionAxiom(
                             df.getOWLDataSomeValuesFrom(p, df.getTopDatatype()), probe()));
@@ -284,26 +327,39 @@ public final class ConsistencyCheck {
 
         /**
          * One fresh individual with some value for the property ({@code ∃p.⊤}, so the probe says
-         * nothing about the value and cannot clash with a range), and the types HermiT infers.
+         * nothing about the value and cannot clash with a range): if HermiT types it by every
+         * domain expression, the domains are read as their intersection.
          */
-        private void domainProbe(OWLOntology merged, OWLEntity p, List<IRI> domains, OWLAxiom assertion) {
+        private void domainProbe(OWLOntology merged, OWLEntity p, List<OWLClassExpression> domains,
+                OWLAxiom assertion) {
             OWLOntology probe = probeOntology(merged, assertion);
             OWLReasoner reasoner = hermit(probe);
             try {
                 if (!reasoner.isConsistent()) {
                     return; // the property can never have a value: reported as unsatisfiable already
                 }
-                Set<IRI> types = reasoner.getTypes(probe(), false).entities().map(OWLEntity::getIRI)
-                        .collect(Collectors.toSet());
-                if (types.containsAll(domains)) {
+                boolean all = domains.stream()
+                        .allMatch(d -> reasoner.isEntailed(df.getOWLClassAssertionAxiom(d, probe())));
+                if (all) {
                     add(Violation.Kind.DOMAIN_INTERSECTION, p.getIRI().toString(), models.declaredBy(p),
                             "domain of " + n(p.getIRI()) + " is read as the intersection of "
-                                    + domains.stream().map(this::n).toList());
+                                    + domains.stream().map(this::render).toList());
                 }
             } finally {
                 reasoner.dispose();
                 models.manager().removeOntology(probe);
             }
+        }
+
+        private String render(OWLClassExpression e) {
+            if (e.isNamed()) {
+                return n(e.asOWLClass().getIRI());
+            }
+            String text = e.toString();
+            for (OWLEntity c : e.signature().toList()) {
+                text = text.replace(c.getIRI().toQuotedString(), n(c.getIRI()));
+            }
+            return text;
         }
 
         private OWLOntology probeOntology(OWLOntology merged, OWLAxiom extra) {
@@ -397,7 +453,13 @@ public final class ConsistencyCheck {
                     for (JsonNode c : json.readTree(model.binding()).path("classes")) {
                         String fqcn = c.path("java").asText();
                         String concept = c.path("baseIri").asText() + c.path("concept").asText();
-                        Class<?> type = load(fqcn, model.classes());
+                        Class<?> type;
+                        try {
+                            type = load(fqcn, model.classes());
+                        } catch (LinkageError e) {
+                            javaSkipped.add(model.name() + ": " + fqcn + " cannot be loaded: " + e);
+                            continue;
+                        }
                         if (type == null) {
                             javaSkipped.add(model.name() + ": " + fqcn + " is not on the class path");
                         } else if (!type.getName().equals(fqcn)) {
@@ -419,13 +481,14 @@ public final class ConsistencyCheck {
         /**
          * Loads {@code name} as written, then, if it is not a binary name, with each trailing
          * {@code .} turned into {@code $} in turn (a nested type written by its canonical name).
+         * A class that is found but cannot be linked throws its {@link LinkageError}.
          */
         private static Class<?> load(String name, ClassLoader loader) {
             String candidate = name;
             while (true) {
                 try {
                     return Class.forName(candidate, false, loader);
-                } catch (ClassNotFoundException | LinkageError e) {
+                } catch (ClassNotFoundException e) {
                     int dot = candidate.lastIndexOf('.');
                     if (dot < 0) {
                         return null;

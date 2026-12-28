@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 package ai.metaagentic.semantic.check;
 
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * One model to check: the TBox the processor wrote, in Turtle, and optionally its binding
@@ -77,20 +83,31 @@ public record TBox(String name, String turtle, String binding, ClassLoader class
 
     /**
      * Every model {@code loader} sees, one per {@value #TBOX_RESOURCE}, each with the binding
-     * next to it. A model is named after the jar or directory it was found in.
+     * next to it. A model is named after the jar or directory it was found in; two jars with one
+     * file name are named by their whole location. A location listed twice is read once.
      */
     public static List<TBox> fromClasspath(ClassLoader loader) {
-        List<TBox> out = new ArrayList<>();
+        Set<String> roots = new LinkedHashSet<>();
         try {
             for (URL url : Collections.list(loader.getResources(TBOX_RESOURCE))) {
                 String external = url.toExternalForm();
-                String root = external.substring(0, external.length() - TBOX_RESOURCE.length());
-                Optional<String> binding = readOptional(root + BINDING_RESOURCE);
-                out.add(new TBox(nameOf(root), read(url), binding.orElse(null),
-                        binding.isPresent() ? loader : null));
+                roots.add(external.substring(0, external.length() - TBOX_RESOURCE.length()));
             }
         } catch (IOException e) {
             throw new UncheckedIOException("cannot list " + TBOX_RESOURCE, e);
+        }
+        Map<String, Long> names = roots.stream()
+                .collect(Collectors.groupingBy(TBox::nameOf, Collectors.counting()));
+        List<TBox> out = new ArrayList<>();
+        for (String root : roots) {
+            String name = names.get(nameOf(root)) > 1 ? root : nameOf(root);
+            try {
+                Optional<String> binding = readOptional(root + BINDING_RESOURCE);
+                out.add(new TBox(name, read(new URL(root + TBOX_RESOURCE)), binding.orElse(null),
+                        binding.isPresent() ? loader : null));
+            } catch (IOException e) {
+                throw new UncheckedIOException("cannot read the model in " + root, e);
+            }
         }
         return List.copyOf(out);
     }
@@ -111,10 +128,11 @@ public record TBox(String name, String turtle, String binding, ClassLoader class
         }
     }
 
-    private static Optional<String> readOptional(String url) {
+    /** The text at {@code url}, or empty when there is nothing there; any other failure throws. */
+    private static Optional<String> readOptional(String url) throws IOException {
         try {
             return Optional.of(read(new URL(url)));
-        } catch (IOException e) {
+        } catch (FileNotFoundException | NoSuchFileException e) {
             return Optional.empty();
         }
     }

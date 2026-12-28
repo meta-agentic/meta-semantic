@@ -10,21 +10,28 @@ import java.util.stream.Collectors;
  *
  * @param models           the names of the models checked
  * @param axioms           the number of axioms in the models together
- * @param consistent       whether the models together are consistent
+ * @param reasoned         whether the reasoner ran: not when a model is not OWL or the models
+ *                         are outside OWL 2 DL, which the violations then say
+ * @param consistent       whether the reasoner found the models consistent together; {@code false}
+ *                         when it did not run
  * @param subsumptions     the direct named subsumptions the reasoner inferred, as {@code A ⊑ B}
  * @param equivalences     classes the reasoner found equivalent, each group sorted
  * @param javaSideSkipped  why some checks against the Java types did not run, e.g. a model
  *                         without a binding; never a violation
+ * @param notes            what else the reader should know, e.g. a datatype reasoned on as opaque;
+ *                         never a violation
  * @param violations       every reason the models fail; empty means they pass
  */
-public record CheckReport(List<String> models, long axioms, boolean consistent, List<String> subsumptions,
-        List<List<String>> equivalences, List<String> javaSideSkipped, List<Violation> violations) {
+public record CheckReport(List<String> models, long axioms, boolean reasoned, boolean consistent,
+        List<String> subsumptions, List<List<String>> equivalences, List<String> javaSideSkipped,
+        List<String> notes, List<Violation> violations) {
 
     public CheckReport {
         models = List.copyOf(models);
         subsumptions = List.copyOf(subsumptions);
         equivalences = equivalences.stream().map(List::copyOf).toList();
         javaSideSkipped = List.copyOf(javaSideSkipped);
+        notes = List.copyOf(notes);
         violations = List.copyOf(violations);
     }
 
@@ -49,7 +56,7 @@ public record CheckReport(List<String> models, long axioms, boolean consistent, 
         StringBuilder out = new StringBuilder();
         out.append("Consistency check of ").append(String.join(", ", models)).append('\n');
         out.append("  axioms: ").append(axioms).append('\n');
-        out.append("  consistent: ").append(consistent ? "yes" : "no").append('\n');
+        out.append("  consistent: ").append(!reasoned ? "not reasoned on" : consistent ? "yes" : "no").append('\n');
         out.append("  result: ").append(passed() ? "passed" : violations.size() + " violation(s)").append('\n');
         violations.forEach(v -> out.append("    - ").append(v.message()).append('\n'));
         if (!subsumptions.isEmpty()) {
@@ -63,6 +70,10 @@ public record CheckReport(List<String> models, long axioms, boolean consistent, 
         if (!javaSideSkipped.isEmpty()) {
             out.append("  not compared with the Java types:\n");
             javaSideSkipped.forEach(s -> out.append("    ").append(s).append('\n'));
+        }
+        if (!notes.isEmpty()) {
+            out.append("  notes:\n");
+            notes.forEach(s -> out.append("    ").append(s).append('\n'));
         }
         return out.toString();
     }
