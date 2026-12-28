@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix lib:  <https://example.org/library#> .
+
+# Deliberate defect: one IRI declared an object and a datatype property, as two models
+# inferring the kind per field could emit. Outside OWL 2 DL.
+lib:Book a owl:Class .
+lib:relatedTo a owl:ObjectProperty ; rdfs:domain lib:Book ; rdfs:range lib:Book .
+lib:relatedTo a owl:DatatypeProperty ; rdfs:domain lib:Book ; rdfs:range xsd:string .

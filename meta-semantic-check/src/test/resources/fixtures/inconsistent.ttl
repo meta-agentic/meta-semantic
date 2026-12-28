@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix lib:  <https://example.org/library#> .
+
+# Deliberate defect: a closed class with one individual, and a second individual of it
+# declared different from the first. No model exists.
+lib:LoanState a owl:Class ;
+    rdfs:subClassOf [ a owl:Class ; owl:oneOf ( lib:LoanState_OPEN ) ] .
+lib:LoanState_OPEN a owl:NamedIndividual , lib:LoanState .
+lib:LoanState_CLOSED a owl:NamedIndividual , lib:LoanState .
+[] a owl:AllDifferent ; owl:distinctMembers ( lib:LoanState_OPEN lib:LoanState_CLOSED ) .

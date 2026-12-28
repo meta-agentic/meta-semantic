@@ -51,6 +51,7 @@
     <module>meta-semantic-processor</module>
     <module>meta-semantic-units</module>
     <module>meta-semantic-core</module>
+    <module>meta-semantic-check</module>
   </modules>
 
   <properties>

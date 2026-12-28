@@ -110,6 +110,49 @@ Model facts = mapper.mapToGraph(loan, new InstanceContext(Scope.of("branch-north
 - **The scope** is one or more segments you pass with every call, such as a branch, a customer of yours or a version. The same id in two scopes is two instances, so two owners' data never share an address.
 - **Every segment and id is checked:** a blank one, one longer than 512 characters, a `.` or `..`, or text that is not well-formed Unicode is refused. Everything else is percent-encoded, so an id can hold `/`, `#` or spaces safely.
 
+## Checking your model
+
+`meta-semantic-check` reads the models the processor wrote and checks them with HermiT, a complete OWL 2 DL reasoner. Put it in **test scope** and add one test:
+
+```xml
+<dependency>
+  <groupId>ai.meta-agentic</groupId>
+  <artifactId>meta-semantic-check</artifactId>
+  <version>${meta-semantic.version}</version>
+  <scope>test</scope>
+</dependency>
+```
+
+```java
+import ai.metaagentic.semantic.check.ConsistencyCheck;
+import ai.metaagentic.semantic.check.TBox;
+
+class ConsistencyTest {
+    @Test
+    void theModelIsConsistent() {
+        ConsistencyCheck.check(TBox.fromClasspath(getClass().getClassLoader())).assertPassed();
+    }
+}
+```
+
+`TBox.fromClasspath` finds every model on the class path, from your own classes and from your dependencies' jars, each with its base IRI. They are merged and checked together. The test fails with one line per violation, naming the class or property and the model it comes from. It fails when:
+
+| Violation | Meaning |
+|---|---|
+| `INCONSISTENT` | The models together have no model at all. |
+| `UNSATISFIABLE_CLASS` | A class can have no instance. |
+| `UNSATISFIABLE_PROPERTY` | A property can never have a value. |
+| `OUTSIDE_OWL2_DL`, `PUNNED_PROPERTY` | An axiom leaves OWL 2 DL, e.g. one IRI is both an object and a datatype property. |
+| `DOMAIN_INTERSECTION` | Several domains are read as their intersection instead of their union. |
+| `NO_RANGE` | A property has no range. |
+| `SHARED_PROPERTY` | Two models declare one property. `hasDataLocator` is allowed; `ConsistencyCheck.create().allowSharedProperty(iri)` allows others. |
+| `SUBTYPE_NOT_ENTAILED`, `OPEN_ENUM`, `BINDING_NAME` | The model disagrees with your Java types: a subtype it does not entail, an enum with too few individuals, or a nested type the runtime cannot find by name. |
+| `NOT_OWL` | A model the OWL API cannot read without repairing it. |
+
+`CheckReport` also lists what the reasoner inferred (`subsumptions()`, `equivalences()`) and gives everything as plain text (`text()`). To check models you load yourself, use `TBox.of(name, turtle)` or `TBox.fromDirectory(name, path)`.
+
+**Licences.** HermiT is under LGPL-3.0, and the OWL API under LGPL-3.0 or Apache-2.0. Only `meta-semantic-check` depends on them; no other artifact does, and a test in the build fails if one does. Keep the check in test scope, so that neither ships with your application.
+
 ## The annotations
 
 | Annotation | On | What it does |
