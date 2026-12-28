@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix lib:  <https://example.org/library#> .
+
+# Deliberate defect: a class below two disjoint classes, as two sealed siblings mapped to
+# one concept would produce.
+lib:OnShelf a owl:Class .
+lib:OnLoan a owl:Class .
+[] a owl:AllDisjointClasses ; owl:members ( lib:OnShelf lib:OnLoan ) .
+lib:OnBoth a owl:Class ; rdfs:subClassOf lib:OnShelf , lib:OnLoan .

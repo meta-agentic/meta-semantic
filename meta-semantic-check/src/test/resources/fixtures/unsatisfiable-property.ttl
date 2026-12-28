@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix lib:  <https://example.org/library#> .
+
+# Deliberate defect: a property whose subject must be in two disjoint classes, as one
+# rdfs:domain per class over disjoint sealed siblings would produce. No class is
+# unsatisfiable, yet the property can never be used.
+lib:Novel a owl:Class .
+lib:Atlas a owl:Class .
+[] a owl:AllDisjointClasses ; owl:members ( lib:Novel lib:Atlas ) .
+lib:hasNarrator a owl:DatatypeProperty ;
+    rdfs:domain lib:Novel , lib:Atlas ;
+    rdfs:range xsd:string .

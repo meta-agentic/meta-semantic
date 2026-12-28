@@ -31,6 +31,12 @@
       <version>${meta-semantic.version}</version>
     </dependency>
     <dependency>
+      <groupId>ai.meta-agentic</groupId>
+      <artifactId>meta-semantic-check</artifactId>
+      <version>${meta-semantic.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
       <version>5.13.4</version>
