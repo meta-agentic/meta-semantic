@@ -63,7 +63,9 @@ public record TBox(String name, String turtle, String binding, ClassLoader class
 
     /**
      * The model in a class-output directory, e.g. {@code target/classes}, with its binding if
-     * there is one. The mapped types are loaded from that directory.
+     * there is one. The mapped types are loaded from that directory, by a class loader whose
+     * parent is the thread's context class loader: a class the parent also sees is loaded from
+     * the parent. The loader stays open as long as the returned model is reachable.
      */
     public static TBox fromDirectory(String name, Path classesDir) {
         Path tbox = classesDir.resolve(TBOX_RESOURCE);
