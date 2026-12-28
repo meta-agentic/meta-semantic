@@ -16,7 +16,7 @@ A wrong annotation is a compile error that says what to change.
 
 At run time, `meta-semantic-core` turns your objects into facts (RDF) under instance addresses of your own, in a scope you choose. There is no server, no container and no framework, and every address is yours.
 
-> **Status:** pre-release. The first `0.x` version is being prepared. Until then, the API may change.
+> **Status:** the first version, `0.1.0`, is on Maven Central. While the version is `0.x`, the API may change between minor versions.
 
 ## Quick start
 
