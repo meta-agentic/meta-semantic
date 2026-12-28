@@ -178,7 +178,7 @@ class EmissionRuleTest {
                 @OntologyMapping("Holder")
                 public record Holder(
                         @OntologyPropertyMapping(value = "pins", kind = OntologyPropertyMapping.Kind.OBJECT)
-                        java.util.UUID baseline) { }
+                        java.util.UUID branch) { }
                 """);
         assertTrue(unmapped.hasError("must hold an @OntologyMapping type"), unmapped.errors().toString());
     }

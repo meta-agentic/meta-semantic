@@ -12,7 +12,9 @@ meta-semantic is a JSR 269 annotation processor. You put a base IRI of your own 
 - `META-INF/semantic/tbox.ttl`: the model, in Turtle. It holds OWL classes, properties with their domains and ranges, subclass and disjointness axioms from your type hierarchy, and enum constants as named individuals.
 - `META-INF/semantic/binding.json`: which Java type and field stand for which concept and property, for tools that turn your objects into facts at run time.
 
-A wrong annotation is a compile error that says what to change. There is no server, no framework and no runtime dependency, and the addresses are yours.
+A wrong annotation is a compile error that says what to change.
+
+At run time, `meta-semantic-core` turns your objects into facts (RDF) under instance addresses of your own, in a scope you choose. There is no server, no container and no framework, and every address is yours.
 
 > **Status:** pre-release. The first `0.x` version is being prepared. Until then, the API may change.
 
@@ -77,6 +79,37 @@ public enum LoanState { OPEN, RETURNED }
 
 Compile with `mvn compile`, then look in `target/classes/META-INF/semantic/`. `lendsBook` is an object property whose range is `Book`, because `Book` is mapped. `hasTitle` is a datatype property whose range is `xsd:string`. `OPEN` and `RETURNED` are the only individuals of `LoanState`.
 
+## Turning objects into facts
+
+Add the core:
+
+```xml
+<dependency>
+  <groupId>ai.meta-agentic</groupId>
+  <artifactId>meta-semantic-core</artifactId>
+  <version>${meta-semantic.version}</version>
+</dependency>
+```
+
+Make a mapper once, and hand it an object and a scope:
+
+```java
+ABoxMapper mapper = new ABoxMapper(
+        new TBoxRegistry(new ClasspathBindingSource()),          // the binding the processor wrote
+        new UnitVocabulary(),                                     // unit symbols to QUDT units
+        InstanceIri.withBase("https://example.org/library/items/")); // instanceBase: required
+
+Loan loan = new Loan("L-7", new Book("978-0", "Dune"), LoanState.OPEN);
+String id = mapper.instanceId(loan).orElseThrow();               // "L-7", from @SemanticId
+Model facts = mapper.mapToGraph(loan, new InstanceContext(Scope.of("branch-north"), id));
+```
+
+`facts` is an Apache Jena model. The loan is `https://example.org/library/items/branch-north/L-7`, a `Loan`, which `lendsBook` the instance `…/branch-north/978-0` and `hasState` the individual `LoanState_OPEN`.
+
+- **The instance base** (`instanceBase`) is required. It must be an absolute `http` or `https` IRI ending in `/` or `#`. A missing one is refused with an error that names it.
+- **The scope** is one or more segments you pass with every call, such as a branch, a customer of yours or a version. The same id in two scopes is two instances, so two owners' data never share an address.
+- **Every segment and id is checked:** a blank one, one longer than 512 characters, a `.` or `..`, or text that is not well-formed Unicode is refused. Everything else is percent-encoded, so an id can hold `/`, `#` or spaces safely.
+
 ## The annotations
 
 | Annotation | On | What it does |
@@ -86,7 +119,7 @@ Compile with `mvn compile`, then look in `target/classes/META-INF/semantic/`. `l
 | `@OntologyPropertyMapping("property")` | field (a record component counts) | Maps a field to a property. Whether it's an object or a datatype property is worked out from the field's type, and can be stated with `kind`. `embedded = true` describes a value that has no id of its own as a part of its owner. |
 | `@SemanticId` | field | The field or fields that identify an instance. |
 | `@SemanticIgnore(reason = "…")` | type | Says a type is deliberately not a concept, for a coverage check that expects every type to be mapped or explained. |
-| `@SemanticUnit("unit")` | field | The QUDT unit of a quantity, recorded in the binding. |
+| `@SemanticUnit("km")` | field | The unit of a quantity, as a symbol of the unit table (`V`, `km`, `deg`, `°C`…). The facts name the unit's QUDT IRI. |
 | `@DataLocator` | field | The field holds a pointer to bulk data stored elsewhere, not the data. The model declares `hasDataLocator` under the base IRI of the type that has the field. |
 
 Cross-vocabulary alignment, such as saying that your `Observation` is SOSA's, belongs in a separate alignment file and not in the annotations. A full IRI in `@OntologyMapping` is refused.

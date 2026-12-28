@@ -190,7 +190,7 @@ class TBoxProcessorTest {
                     @SemanticId
                     private String id;
                     @OntologyPropertyMapping("hasWeight")
-                    @SemanticUnit("KiloGM")
+                    @SemanticUnit("kg")
                     private double weight;
                 }
                 """;
@@ -201,7 +201,7 @@ class TBoxProcessorTest {
 
         assertTrue(noErrors(diag), "compilation should succeed: " + diag.getDiagnostics());
         String json = Files.readString(out.resolve("META-INF/semantic/binding.json"));
-        assertTrue(json.contains("\"KiloGM\""), "binding must record SemanticUnit value: " + json);
+        assertTrue(json.contains("\"kg\""), "binding must record SemanticUnit value: " + json);
     }
 
     // ── @SemanticModel.baseIri validation ───────────────────────────────────
