@@ -14,12 +14,13 @@ patterns="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/scripts/hygiene-patte
 # shellcheck source=../scripts/hygiene-patterns.sh
 . "$patterns" || { echo "pre-push BLOCKED: cannot read $patterns" >&2; exit 2; }
 
-zero='0000000000000000000000000000000000000000'
+# Git names "no commit" with zeros only, as many as the repository's hash is long (40 or 64).
+zero='^0+$'
 status=0
 
 while read -r _localref localsha _remoteref remotesha; do
-  [ "$localsha" = "$zero" ] && continue            # branch deletion — nothing to scan
-  if [ "$remotesha" = "$zero" ]; then              # new branch — scan since main
+  [[ "$localsha" =~ $zero ]] && continue            # branch deletion — nothing to scan
+  if [[ "$remotesha" =~ $zero ]]; then              # new branch — scan since main
     base=$(git merge-base origin/main "$localsha" 2>/dev/null || true)
     range=${base:+$base..}$localsha
   else
