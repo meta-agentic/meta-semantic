@@ -153,7 +153,51 @@ If the models are outside OWL 2 DL, the check reports why and does not reason on
 
 `CheckReport` also lists what the reasoner inferred (`subsumptions()`, `equivalences()`) and gives everything as plain text (`text()`). To check models you load yourself, use `TBox.of(name, turtle)` or `TBox.fromDirectory(name, path)`.
 
-**Licences.** HermiT is under LGPL-3.0, and the OWL API under LGPL-3.0 or Apache-2.0. Only `meta-semantic-check` depends on them; no other artifact does, and a test in the build fails if one does. Keep the check in test scope, so that neither ships with your application.
+**Licences.** HermiT is under LGPL-3.0, and the OWL API under LGPL-3.0 or Apache-2.0. They come with `meta-semantic-check` only: no other artifact brings them into your project, and a test in the build fails if one does. Keep the check in test scope, so that neither ships with your application.
+
+## Asserting on models and facts
+
+From version `0.2.0`, `meta-semantic-assertj` gives your tests an `assertThat` for the generated model, for facts and for the check's report. It is built on [AssertJ](https://assertj.github.io/doc/) and belongs in **test scope**:
+
+```xml
+<dependency>
+  <groupId>ai.meta-agentic</groupId>
+  <artifactId>meta-semantic-assertj</artifactId>
+  <version>${meta-semantic.version}</version>
+  <scope>test</scope>
+</dependency>
+```
+
+```java
+import static ai.metaagentic.semantic.assertj.SemanticAssertions.assertThat;
+import static ai.metaagentic.semantic.assertj.SemanticAssertions.generatedModel;
+
+String library = "https://example.org/library#";
+String branch = "https://example.org/library/items/branch-north/";
+
+Model model = generatedModel(getClass().getClassLoader());       // what the processor wrote
+assertThat(model).declaresClass(library + "Book");
+assertThat(model).objectProperty(library + "lendsBook")
+        .hasDomain(library + "Loan").hasRange(library + "Book");
+
+assertThat(facts).instance(branch + "L-7")                        // what the mapper returned
+        .isA(library + "Loan")
+        .pointsTo(library + "lendsBook", branch + "978-0");
+```
+
+- **Graphs are compared, not text.** Order, prefixes and formatting do not matter. `isIsomorphicTo(other)` compares two whole graphs.
+- **Only what is stated counts.** The assertions do not reason: a `Novel` below `Book` is not a `Book` unless the graph says so.
+- **A domain or range is matched exactly.** Several names mean their union: `hasRange(book, film)`.
+- **Values:** `hasValue` takes a text, a number or a boolean, and `hasValue(property, "2026-01-31", datatype)` any other datatype. Numbers are compared by value, but a decimal never equals a floating-point number, as in XSD.
+- **A failure says what is there,** for example every range the property has, and not only that the expected one is missing.
+
+The assertions on the check's report are in a class of their own and need `meta-semantic-check`, which you add yourself. Without it you get no reasoner:
+
+```java
+import static ai.metaagentic.semantic.assertj.CheckAssertions.assertThat;
+
+assertThat(ConsistencyCheck.check(TBox.fromClasspath(getClass().getClassLoader()))).passed();
+```
 
 ## The annotations
 

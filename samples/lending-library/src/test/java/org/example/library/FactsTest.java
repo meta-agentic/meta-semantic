@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.example.library;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ai.metaagentic.semantic.assertj.SemanticAssertions.assertThat;
 
 import ai.metaagentic.semantic.core.binding.ClasspathBindingSource;
 import ai.metaagentic.semantic.core.mapper.ABoxMapper;
@@ -11,12 +10,14 @@ import ai.metaagentic.semantic.core.mapper.InstanceIri;
 import ai.metaagentic.semantic.core.mapper.Scope;
 import ai.metaagentic.semantic.core.registry.TBoxRegistry;
 import ai.metaagentic.semantic.units.UnitVocabulary;
-import java.io.StringWriter;
 import org.apache.jena.rdf.model.Model;
 import org.junit.jupiter.api.Test;
 
 /** What the README promises at run time: an object in, its facts out, with no container. */
 class FactsTest {
+
+    private static final String LIBRARY = "https://example.org/library#";
+    private static final String BRANCH = "https://example.org/library/items/branch-north/";
 
     @Test
     void aLoanBecomesFactsUnderTheProjectsOwnAddressesAndScope() {
@@ -29,15 +30,9 @@ class FactsTest {
         String id = mapper.instanceId(loan).orElseThrow();
         Model facts = mapper.mapToGraph(loan, new InstanceContext(Scope.of("branch-north"), id));
 
-        StringWriter nt = new StringWriter();
-        facts.write(nt, "N-TRIPLES");
-        String text = nt.toString();
-        assertEquals("L-7", id);
-        assertTrue(text.contains("<https://example.org/library/items/branch-north/L-7> "
-                + "<http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://example.org/library#Loan>"), text);
-        assertTrue(text.contains("<https://example.org/library#lendsBook> "
-                + "<https://example.org/library/items/branch-north/978-0>"), text);
-        assertTrue(text.contains("<https://example.org/library#hasState> <https://example.org/library#LoanState_OPEN>"),
-                text);
+        assertThat(facts).instance(BRANCH + "L-7")
+                .isA(LIBRARY + "Loan")
+                .pointsTo(LIBRARY + "lendsBook", BRANCH + "978-0")
+                .pointsTo(LIBRARY + "hasState", LIBRARY + "LoanState_OPEN");
     }
 }
