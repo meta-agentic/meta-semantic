@@ -1,0 +1,2 @@
+# SPDX-License-Identifier: Apache-2.0
+<https://example.org/library#Shelf> a <http://www.w3.org/2002/07/owl#Class> .

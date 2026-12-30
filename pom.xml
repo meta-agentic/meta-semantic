@@ -52,6 +52,7 @@
     <module>meta-semantic-units</module>
     <module>meta-semantic-core</module>
     <module>meta-semantic-check</module>
+    <module>meta-semantic-assertj</module>
   </modules>
 
   <properties>
@@ -88,6 +89,11 @@
       <dependency>
         <groupId>ai.meta-agentic</groupId>
         <artifactId>meta-semantic-units</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>ai.meta-agentic</groupId>
+        <artifactId>meta-semantic-check</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

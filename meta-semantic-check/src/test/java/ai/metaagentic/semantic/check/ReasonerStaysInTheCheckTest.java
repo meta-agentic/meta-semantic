@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * HermiT is LGPL-3.0 and the OWL API is large: only this artifact may depend on them, and no
- * other artifact may depend on this one, so a project that maps its types never carries a
- * reasoner unless it adds the check itself, in test scope.
+ * other artifact may depend on this one, unless the dependency is optional, so a project never
+ * carries a reasoner unless it adds the check itself, in test scope.
  */
 @DisplayName("Only meta-semantic-check depends on the reasoner")
 class ReasonerStaysInTheCheckTest {
@@ -27,9 +27,11 @@ class ReasonerStaysInTheCheckTest {
     private static final Pattern REASONER = Pattern.compile(
             "<groupId>net\\.sourceforge\\.owlapi</groupId>|<artifactId>[^<]*(?:owlapi|hermit)[^<]*</artifactId>",
             Pattern.CASE_INSENSITIVE);
+    private static final Pattern CHECK_DEPENDENCY = Pattern.compile(
+            "<artifactId>meta-semantic-check</artifactId>(.*?)</dependency>", Pattern.DOTALL);
 
     @Test
-    @DisplayName("no other module names the OWL API, HermiT or this artifact; a sample uses it in test scope only")
+    @DisplayName("no other module names the OWL API or HermiT, or needs this artifact; a sample uses it in test scope only")
     void noOtherArtifactCarriesTheReasoner() throws IOException {
         Path root = Path.of("").toAbsolutePath().getParent();
         String parent = Files.readString(root.resolve("pom.xml"), StandardCharsets.UTF_8);
@@ -51,16 +53,17 @@ class ReasonerStaysInTheCheckTest {
         for (Path pom : poms) {
             String text = Files.readString(pom, StandardCharsets.UTF_8);
             assertThat(REASONER.matcher(text).find()).as("%s names the OWL API or HermiT", pom).isFalse();
-            assertThat(text).as("%s depends on meta-semantic-check", pom)
-                    .doesNotContain("<artifactId>meta-semantic-check</artifactId>");
+            Matcher dep = CHECK_DEPENDENCY.matcher(text);
+            while (dep.find()) {
+                assertThat(dep.group(1)).as("%s depends on meta-semantic-check and passes it on", pom)
+                        .contains("<optional>true</optional>");
+            }
         }
         // A sample is a user's project: it may use the check, in test scope, as the README says.
-        Pattern checkDependency = Pattern.compile(
-                "<artifactId>meta-semantic-check</artifactId>(.*?)</dependency>", Pattern.DOTALL);
         for (Path pom : samplePoms) {
             String text = Files.readString(pom, StandardCharsets.UTF_8);
             assertThat(REASONER.matcher(text).find()).as("%s names the OWL API or HermiT", pom).isFalse();
-            Matcher dep = checkDependency.matcher(text);
+            Matcher dep = CHECK_DEPENDENCY.matcher(text);
             while (dep.find()) {
                 assertThat(dep.group(1)).as("%s uses meta-semantic-check outside test scope", pom)
                         .contains("<scope>test</scope>");

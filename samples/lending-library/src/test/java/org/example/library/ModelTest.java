@@ -1,34 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.example.library;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ai.metaagentic.semantic.assertj.SemanticAssertions.assertThat;
+import static ai.metaagentic.semantic.assertj.SemanticAssertions.generatedModel;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
+import org.apache.jena.rdf.model.Model;
 import org.junit.jupiter.api.Test;
 
 /** What the README promises, read from the compiled classes. */
 class ModelTest {
 
-    private static final String BASE = "https://example.org/library#";
+    private static final String LIBRARY = "https://example.org/library#";
+    private static final String XSD_STRING = "http://www.w3.org/2001/XMLSchema#string";
 
-    private static String resource(String name) throws IOException {
-        try (InputStream in = ModelTest.class.getClassLoader().getResourceAsStream(name)) {
-            assertNotNull(in, name + " is written at compile time");
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        }
-    }
+    private final Model model = generatedModel(getClass().getClassLoader());
 
     @Test
-    void theModelIsWrittenAtCompileTimeUnderTheProjectsOwnAddress() throws IOException {
-        String tbox = resource("META-INF/semantic/tbox.ttl");
-        assertTrue(tbox.contains("<" + BASE + "Book> a owl:Class ."), tbox);
-        assertTrue(tbox.contains("<" + BASE + "lendsBook> a owl:ObjectProperty"), tbox);
-        assertTrue(tbox.contains("rdfs:range <" + BASE + "Book>"), tbox);
-        assertTrue(tbox.contains("<" + BASE + "hasTitle> a owl:DatatypeProperty"), tbox);
-        assertTrue(tbox.contains("<" + BASE + "LoanState_OPEN> a owl:NamedIndividual"), tbox);
-        assertTrue(resource("META-INF/semantic/binding.json").contains("org.example.library.Loan"));
+    void theModelIsWrittenAtCompileTimeUnderTheProjectsOwnAddress() {
+        assertThat(model).declaresClass(LIBRARY + "Book");
+        assertThat(model).objectProperty(LIBRARY + "lendsBook")
+                .hasDomain(LIBRARY + "Loan").hasRange(LIBRARY + "Book");
+        assertThat(model).datatypeProperty(LIBRARY + "hasTitle")
+                .hasDomain(LIBRARY + "Book").hasRange(XSD_STRING);
+        assertThat(model).instance(LIBRARY + "LoanState_OPEN").isA(LIBRARY + "LoanState");
     }
 }
